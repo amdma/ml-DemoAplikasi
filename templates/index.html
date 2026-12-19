@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ML Playground</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+  </head>
+  <body>
+    <div class="app">
+      <div class="main">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <a class="brand" href="{{ url_for('detail') }}">
+              <strong>Tugas Machine Learning</strong>
+            </a>
+            <div
+              id="tabs"
+              class="tabs"
+              role="tablist"
+              aria-label="Datasets"
+            ></div>
+          </div>
+        </header>
+
+        <main id="content" class="content" hidden>
+          <section class="page-head">
+            <div>
+              <h1 id="ds-name"></h1>
+              <p id="ds-desc" class="muted"></p>
+            </div>
+            <span id="ds-task" class="badge"></span>
+          </section>
+
+          <section
+            id="overview"
+            class="cards"
+            aria-label="Dataset overview"
+          ></section>
+
+          <section class="panel" id="panel-data" aria-labelledby="h-data">
+            <h2 id="h-data">Data</h2>
+            <div id="data-body"></div>
+          </section>
+
+          <div class="split">
+            <section class="panel" id="panel-model" aria-labelledby="h-model">
+              <h2 id="h-model">Model</h2>
+              <div id="model-body"></div>
+            </section>
+            <section
+              class="panel"
+              id="panel-results"
+              aria-labelledby="h-results"
+            >
+              <h2 id="h-results">Evaluation</h2>
+              <div id="results-body"></div>
+            </section>
+          </div>
+
+          <section class="panel" id="panel-charts" aria-labelledby="h-charts">
+            <h2 id="h-charts">Visualizations</h2>
+            <div id="charts-body"></div>
+          </section>
+
+          <section
+            class="panel"
+            id="panel-compare"
+            aria-labelledby="h-compare"
+            hidden
+          >
+            <h2 id="h-compare">Compare Naive Bayes</h2>
+            <div id="compare-body"></div>
+          </section>
+
+          <section class="panel" id="panel-predict" aria-labelledby="h-predict">
+            <h2 id="h-predict">Predict</h2>
+            <div id="predict-body"></div>
+          </section>
+        </main>
+
+        <div id="fatal" class="fatal" role="alert" hidden></div>
+        <div id="loading" class="loading">Loading datasets…</div>
+      </div>
+    </div>
+    <script>
+      window.APP_CONFIG = {{ config | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

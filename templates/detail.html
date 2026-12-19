@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Detail Tugas - Tugas Machine Learning</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+  </head>
+  <body>
+    <div class="app">
+      <div class="main">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <a class="brand" href="{{ url_for('detail') }}">
+              <strong>Tugas Machine Learning</strong>
+            </a>
+            <a class="back-link" href="{{ url_for('index') }}">← Kembali ke Playground</a>
+          </div>
+        </header>
+
+        <main class="content">
+          <section class="page-head">
+            <div>
+              <h1>Tugas Machine Learning</h1>
+              <p class="muted">Detail tugas dan anggota kelompok.</p>
+            </div>
+            <span class="badge classification">Kelompok 13</span>
+          </section>
+
+          <section class="panel" aria-labelledby="h-anggota">
+            <h2 id="h-anggota">Anggota Kelompok 13</h2>
+            <ol class="detail-list">
+              <li>Moh. Furqon Trifansyah</li>
+              <li>Muhammad Abdurrohman</li>
+              <li>Ahmad Jihan Syah Fawa</li>
+            </ol>
+          </section>
+
+          <section class="panel" aria-labelledby="h-ringkasan">
+            <h2 id="h-ringkasan">Deskripsi Proyek</h2>
+            <p class="muted">
+              Aplikasi ML Playground untuk eksplorasi dataset, pelatihan model
+              (Linear Regression, K-Nearest Neighbors, Gaussian Naive Bayes,
+              Categorical Naive Bayes), evaluasi metrik &amp; visualisasi, serta
+              prediksi interaktif.
+            </p>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
