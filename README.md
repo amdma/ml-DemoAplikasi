@@ -63,7 +63,7 @@ Buka http://127.0.0.1:5000. Port bisa diganti: `PORT=8000 python app.py`.
 ## Cara memakai training (Concrete dan House Price)
 
 1. Pilih **Concrete Compressive Strength** atau **House Price** di sidebar atau tab.
-2. Di panel **Model**, atur rasio train:test (60:40 sampai 90:10, default 80:20) dan **random state** (default 42).
+2. Di panel **Model**, atur rasio train:test (60:40 sampai 90:10, default 80:20) dan **random state** (default 0).
 3. Tekan **Train model**.
 4. Panel **Evaluation** menampilkan MAE, MSE, RMSE, R² (dihitung pada data test) dan koefisien model.
    Panel **Visualizations** menampilkan Actual vs Predicted, Residual, distribusi target, dan korelasi.
