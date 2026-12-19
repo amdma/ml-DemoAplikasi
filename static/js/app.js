@@ -18,6 +18,10 @@
   function el(tag, props = {}, ...kids) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
+      if (key.startsWith("aria-") && typeof value === "boolean") {
+        node.setAttribute(key, String(value));
+        continue;
+      }
       if (value === false || value == null) continue;
       if (key === "class") node.className = value;
       else if (key === "text") node.textContent = value;
