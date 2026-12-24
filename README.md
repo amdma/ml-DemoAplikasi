@@ -92,11 +92,16 @@ Buka `http://127.0.0.1:5000` (atau ganti _port_ dengan `PORT=8000 python app.py`
 
 ### 1. Regresi (Concrete & House Price)
 
-1. Pilih **Concrete Compressive Strength** atau **House Price** di _sidebar_ atau tab.
-2. Atur _train-test split_ (`60:40`–`90:10`) dan _random state_ di panel **Model**, lalu klik **Train model**.
-3. Cek **MAE, MSE, RMSE, R²** (pada data _test_) serta koefisien model di panel **Evaluation**, dan grafik diagnostik di panel **Visualizations**.
+1. Pilih **Concrete Compressive Strength** atau **House Price** di sidebar atau tab.
+2. Di panel **Model**, atur rasio train:test (60:40 sampai 90:10, default 80:20) dan **random state** (default 42).
+3. Tekan **Train model**.
+4. Panel **Evaluation** menampilkan MAE, MSE, RMSE, R² (dihitung pada data test) dan koefisien model.
+   Panel **Visualizations** menampilkan Actual vs Predicted, Residual, distribusi target, dan korelasi.
 
-### 2. Klasifikasi & Komparasi (Iris & Balance Scale)
+Model disimpan di memori selama server berjalan dan ke `models/<dataset>_<algoritma>.joblib` (mis. `concrete_linear_regression.joblib`).
+Setelah server dihentikan, model harus dilatih ulang.
+
+## Cara memakai training dan perbandingan (Iris, Balance Scale)
 
 1. Pilih dataset dan algoritma (**KNN**, **Gaussian NB**, atau **Categorical NB**), lalu klik **Train model** (menggunakan _stratified split_).
 2. Lihat **Accuracy, Precision, Recall, F1 (macro)**, tabel per kelas, dan grafik evaluasi.
