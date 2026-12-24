@@ -7,7 +7,7 @@
 Aplikasi web interaktif berbasis **Flask** untuk menjelajahi empat dataset tabular dan melatih model Machine Learning.
 Satu halaman dengan navigasi dataset. Konten menyesuaikan dataset yang dipilih.
 
-**Live Demo:** `[Tempel URL Render kamu di sini setelah deploy]
+**Live Demo:** https://ml-demoaplikasi.onrender.com
 
 ## Fitur Utama
 
