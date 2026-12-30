@@ -48,6 +48,7 @@ button, input { font: inherit; color: inherit; }
 .page-head p { margin-top: 4px; max-width: 62ch; }
 .badge { border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .badge.regression { color: var(--steel); border-color: #2c4a60; }
+.badge.clustering { color: var(--good); border-color: #2f5a3b; }
 .badge.classification { color: var(--amber); border-color: #5b4a22; }
 
 /* Overview */

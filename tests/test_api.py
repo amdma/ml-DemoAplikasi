@@ -36,8 +36,26 @@ class ApiTests(unittest.TestCase):
     def test_all_four_datasets_load_with_real_shapes(self):
         data = self.client.get("/api/datasets").get_json()["datasets"]
         shapes = {d["id"]: (d["rows"], d["feature_count"]) for d in data}
-        self.assertEqual(shapes, {"concrete": (1030, 8), "house": (1500, 5), "balance": (625, 4), "iris": (150, 4)})
+        self.assertEqual(shapes, {"concrete": (1030, 8), "house": (1500, 5), "balance": (625, 4), "iris": (150, 4), "retail": (4338, 3), "drybean": (13543, 16)})
         self.assertTrue(all(d["load_error"] is None for d in data))
+
+    def test_dbscan_matches_notebook_and_assigns(self):
+        body = self.client.post("/api/train", json={"dataset": "retail", "params": {"eps": 0.5, "min_samples": 5}}).get_json()
+        self.assertEqual((body["metrics"]["clusters"], body["metrics"]["noise"]), (2, 62))
+        self.assertAlmostEqual(body["metrics"]["silhouette"], 0.293, places=3)
+        r = self.client.post("/api/predict", json={"dataset": "retail", "values": {"recency": 30, "frequency": 4, "monetary": 1100}})
+        self.assertEqual(r.get_json()["prediction_name"], "Cluster 0")
+        bad = self.client.post("/api/train", json={"dataset": "retail", "params": {"eps": 0}})
+        self.assertEqual(bad.status_code, 400)
+
+    def test_svm_matches_notebook(self):
+        body = self.train(dataset="drybean", algorithm="svm").get_json()
+        self.assertEqual((body["train_rows"], body["test_rows"]), (10834, 2709))
+        self.assertAlmostEqual(body["metrics"]["accuracy"], 0.921004, places=6)
+        row = pd.read_excel(config.DATASET_DIR / "Dry_Bean_Dataset.xlsx").iloc[0]
+        values = {k.lower(): float(v) for k, v in row.items() if k != "Class"}
+        r = self.client.post("/api/predict", json={"dataset": "drybean", "algorithm": "svm", "values": values})
+        self.assertEqual((r.status_code, r.get_json()["prediction_name"]), (200, "SEKER"))
 
     def test_preview_for_every_dataset(self):
         for dataset_id in config.DATASETS:

@@ -115,7 +115,7 @@
     $("#ds-name").textContent = ds.name;
     $("#ds-desc").textContent = ds.description;
     const badge = $("#ds-task");
-    badge.textContent = ds.task === "regression" ? "Regression" : "Classification";
+    badge.textContent = { regression: "Regression", classification: "Classification", clustering: "Clustering" }[ds.task];
     badge.className = `badge ${ds.task}`;
   }
 
@@ -154,7 +154,7 @@
     const byRole = (role) => preview.columns.filter((c) => c.role === role);
     const chips = (cols, cls) => el("div", { class: "chips" }, cols.map((c) => el("span", { class: `chip ${cls}`, text: withUnit(c.label, c.unit ? `(${c.unit})` : "") })));
     const roles = el("div", {},
-      el("div", { class: "role-row" }, el("span", { text: "Target" }), chips(byRole("target"), "target")),
+      byRole("target").length ? el("div", { class: "role-row" }, el("span", { text: "Target" }), chips(byRole("target"), "target")) : null,
       el("div", { class: "role-row" }, el("span", { text: "Features" }), chips(byRole("feature"), "feature")),
       byRole("identifier").length ? el("div", { class: "role-row" }, el("span", { text: "Not used" }), chips(byRole("identifier"), "identifier")) : null);
 
@@ -188,7 +188,7 @@
 
     setChildren($("#data-body"),
       el("p", { class: "muted", text: `${fmt(preview.row_count, 0)} rows × ${preview.column_count} columns, read from ${ds.file}.` }),
-      el("h3", { text: "Target and features" }), roles,
+      el("h3", { text: ds.target ? "Target and features" : "Features" }), roles,
       el("h3", { text: "Missing values" }), missing,
       el("h3", { text: "Columns" }), el("div", { class: "table-wrap" }, columnsTable),
       el("h3", { text: `First ${preview.sample_rows.length} rows` }), el("div", { class: "table-wrap" }, sampleTable),
@@ -205,6 +205,11 @@
         k: CFG.default_knn_neighbors,
         weights: CFG.knn_weights[0],
         nBins: CFG.default_nb_bins,
+        eps: CFG.default_eps,
+        svmC: CFG.default_svm_c,
+        kernel: "rbf",
+        gamma: "scale",
+        minSamples: CFG.default_min_samples,
       };
     }
     return state.settings[id];
@@ -225,6 +230,18 @@
       return;
     }
     const s = settingsFor(ds.id);
+    if (ds.task === "clustering") {
+      const input = (id, key, label, attrs, hint) => el("div", { class: "field" }, el("label", { for: id, text: label }),
+        el("input", { type: "number", id, value: s[key], ...attrs, oninput: (e) => { s[key] = e.target.value; } }),
+        el("span", { class: "hint", text: hint }));
+      setChildren(body,
+        el("p", { class: "muted", style: "margin-bottom:14px", text: `${algo.name} groups customers by RFM values (log transformed, then standardized).` }),
+        input("eps", "eps", "eps", { min: 0.01, max: CFG.max_eps, step: 0.05 }, "Neighborhood radius. Read the elbow of the k-distance plot."),
+        input("min-samples", "minSamples", "min_samples", { min: 2, max: CFG.max_min_samples, step: 1 }, "Points needed, including itself, to form a core point."),
+        el("button", { class: "btn", type: "button", id: "train-btn", onclick: train, text: "Train model" }),
+        el("div", { id: "train-status", class: "status" }));
+      return;
+    }
     const minPct = Math.round(CFG.min_train_size * 100);
     const maxPct = Math.round(CFG.max_train_size * 100);
     const readout = el("strong", { text: `${s.trainPct}:${100 - s.trainPct}` });
@@ -241,6 +258,18 @@
       oninput: (e) => { s.randomState = e.target.value; } });
 
     const extra = [];
+    if (algo.id === "svm") {
+      const select = (key, label, options) => {
+        const node = el("select", { id: `svm-${key}`, onchange: (e) => { s[key] = e.target.value; } },
+          options.map((o) => el("option", { value: o, text: o })));
+        node.value = s[key];
+        return el("div", { class: "field" }, el("label", { for: `svm-${key}`, text: label }), node);
+      };
+      extra.push(el("div", { class: "field" }, el("label", { for: "svm-c", text: "C" }),
+        el("input", { type: "number", id: "svm-c", min: CFG.min_svm_c, max: CFG.max_svm_c, step: "any", value: s.svmC, oninput: (e) => { s.svmC = e.target.value; } }),
+        el("span", { class: "hint", text: "Higher C fits the training data more tightly." })),
+        select("kernel", "Kernel", CFG.svm_kernels), select("gamma", "Gamma (not used by linear)", CFG.svm_gammas));
+    }
     if (algo.id === "knn") {
       extra.push(el("div", { class: "field-row" },
         el("div", { class: "field" }, el("label", { for: "knn-k", text: "Neighbors (k)" }),
@@ -283,6 +312,11 @@
       if (value === "" || !Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
       return n;
     };
+    if (ds.task === "clustering") {
+      const eps = Number(s.eps);
+      if (!(eps > 0 && eps <= CFG.max_eps)) throw new Error(`eps must be greater than 0 and at most ${CFG.max_eps}.`);
+      return { dataset: ds.id, algorithm: algo.id, params: { eps, min_samples: whole(s.minSamples, 2, CFG.max_min_samples, "min_samples") } };
+    }
     const payload = {
       dataset: ds.id,
       algorithm: algo.id,
@@ -290,6 +324,11 @@
       random_state: whole(s.randomState, 0, 4294967295, "Random state"),
       params: {},
     };
+    if (algo.id === "svm") {
+      const c = Number(s.svmC);
+      if (!(c >= CFG.min_svm_c && c <= CFG.max_svm_c)) throw new Error(`C must be between ${CFG.min_svm_c} and ${CFG.max_svm_c}.`);
+      Object.assign(payload.params, { C: c, kernel: s.kernel, gamma: s.gamma });
+    }
     if (algo.id === "knn") { payload.params.n_neighbors = whole(s.k, 1, CFG.max_knn_neighbors, "Neighbors (k)"); payload.params.weights = s.weights; }
     if (algo.id === "categorical_nb" && hasContinuousFeatures(ds)) payload.params.n_bins = whole(s.nBins, CFG.min_nb_bins, CFG.max_nb_bins, "Bins per feature");
     return payload;
@@ -316,7 +355,7 @@
       storeResult(ds, result);
       if (state.activeId === ds.id) {
         renderNav(); renderOverview(); renderResults(); renderCharts(); renderPredict();
-        setChildren(status, notice("ok", `Trained on ${fmt(result.train_rows, 0)} rows, tested on ${fmt(result.test_rows, 0)}.`));
+        setChildren(status, notice("ok", result.task === "clustering" ? `Clustered ${fmt(result.train_rows, 0)} customers.` : `Trained on ${fmt(result.train_rows, 0)} rows, tested on ${fmt(result.test_rows, 0)}.`));
       }
     } catch (error) {
       setChildren(status, notice("error", error.message));
@@ -359,11 +398,24 @@
     }
     const r = currentResult(ds);
     if (!r) {
-      setChildren(body, el("div", { class: "empty", text: `No results yet for ${algo.name}. Choose a split and press Train model.` }));
+      setChildren(body, el("div", { class: "empty", text: `No results yet for ${algo.name}. ${ds.task === "clustering" ? "Set eps and min_samples" : "Choose a split"} and press Train model.` }));
       return;
     }
     const metric = (n, l, d) => el("div", { class: "metric" }, el("div", { class: "n", text: fmt(n, 4) }), el("div", { class: "l", text: l }), el("div", { class: "d", text: d }));
 
+    if (r.task === "clustering") {
+      const m = r.metrics;
+      const rows = r.summary.map((c) => [c.name, fmt(c.size, 0), ...c.medians.map((v) => fmt(v, 2))]);
+      setChildren(body,
+        el("div", { class: "metrics" },
+          metric(m.clusters, "Clusters", "excluding noise"),
+          metric(m.noise, "Noise", "customers in no cluster"),
+          metric(m.silhouette, "Silhouette", m.silhouette == null ? "needs at least 2 clusters" : "computed without noise")),
+        el("p", { class: "run-info", text: `${r.algorithm}: ${fmt(r.train_rows, 0)} customers, eps = ${r.params.eps}, min_samples = ${r.params.min_samples}.` }),
+        el("h3", { text: "Median per cluster" }),
+        el("div", { class: "table-wrap" }, table(["Cluster", "Customers", ...r.feature_labels], rows, new Set([0]))));
+      return;
+    }
     if (r.task === "classification") {
       const m = r.metrics;
       const rows = r.per_class.map((c) => [c.name, fmt(c.precision, 4), fmt(c.recall, 4), fmt(c.f1, 4), fmt(c.support, 0)]);
@@ -403,6 +455,13 @@
       return;
     }
     const chart = (key, alt, caption) => el("figure", { class: "chart" }, el("img", { src: r.images[key], alt }), el("figcaption", { text: caption }));
+    if (r.task === "clustering") {
+      setChildren(body, el("div", { class: "chart-grid" },
+        chart("k_distance", "Sorted distance to the k-th nearest neighbor with the eps line", "A good eps sits near the elbow of the curve."),
+        chart("clusters", "Scatter of customers colored by cluster", "Recency against Monetary, log scale. Crosses are noise."),
+        chart("cluster_sizes", "Number of customers in each cluster", "How customers are split between clusters and noise.")));
+      return;
+    }
     if (r.task === "classification") {
       setChildren(body, el("div", { class: "chart-grid" },
         chart("confusion_matrix", "Confusion matrix of actual versus predicted classes on the test set", "Rows are the actual class and columns the predicted class. Numbers off the diagonal are mistakes."),
@@ -501,16 +560,21 @@
     const trained = statusOf(ds, algo).state === "trained";
     const fields = ds.features.map((f) => {
       const bounded = ds.strict_range;
-      const hint = f.integer && bounded ? `Whole number from ${fmt(f.min, 0)} to ${fmt(f.max, 0)}` : `Dataset range ${fmt(f.min, 2)} to ${fmt(f.max, 2)}`;
+      const hint = f.integer && bounded ? `Whole number from ${fmt(f.min, 0)} to ${fmt(f.max, 0)}` : `Dataset range ${fmt(f.min, f.max < 10 ? 4 : 2)} to ${fmt(f.max, f.max < 10 ? 4 : 2)}`;
+      const number = el("input", { type: "number", id: `in-${f.key}`, name: f.key, min: bounded ? f.min : (ds.non_negative_inputs ? 0 : false), max: bounded ? f.max : false, step: f.integer ? 1 : "any", value: f.integer ? f.median : Number(f.median.toPrecision(6)), required: true });
+      const slider = el("input", { type: "range", min: f.min, max: f.max, step: f.integer ? 1 : "any", value: f.median, "aria-label": `${f.label} slider` });
+      slider.addEventListener("input", () => { number.value = f.integer ? slider.value : Number(Number(slider.value).toPrecision(6)); });
+      number.addEventListener("input", () => { if (number.value !== "") slider.value = number.value; });
       return el("div", { class: "field" },
         el("label", { for: `in-${f.key}`, text: withUnit(f.label, f.unit ? `(${f.unit})` : "") }),
-        el("input", { type: "number", id: `in-${f.key}`, name: f.key, min: bounded ? f.min : (ds.non_negative_inputs ? 0 : false), max: bounded ? f.max : false, step: f.integer ? 1 : "any", value: f.median, required: true }),
+        slider,
+        number,
         el("span", { class: "hint", text: hint }));
     });
     setChildren(body,
       trained ? null : notice("warn", `The ${algo.name} model is not trained yet. Train it first, then run a prediction.`),
       el("form", { id: "predict-form", novalidate: true, onsubmit: (e) => { e.preventDefault(); predict(); }, style: trained ? "" : "margin-top:14px" },
-        el("p", { class: "muted", style: "margin-bottom:14px", text: `Uses the ${algo.name} model.` }),
+        el("p", { class: "muted", style: "margin-bottom:14px", text: ds.task === "clustering" ? "Approximation: DBSCAN cannot predict new data, so a customer joins the cluster of the nearest core point if it is within eps. Otherwise it is noise." : `Uses the ${algo.name} model.` }),
         el("div", { class: "predict-grid" }, fields),
         el("button", { class: "btn", type: "submit", id: "predict-btn", text: "Predict" })),
       el("div", { id: "predict-out", class: "status" }));
@@ -520,11 +584,18 @@
     const warnings = r.warnings.length
       ? el("div", { style: "margin-top:14px" }, notice("warn", "Check this result", el("ul", {}, r.warnings.map((w) => el("li", { text: w })))))
       : null;
+    if (r.task === "clustering") {
+      return [
+        el("div", { class: "result" }, el("span", { class: "big word", text: r.prediction_name }),
+          el("span", { class: "unit", text: r.distance == null ? "no core points in this model" : `nearest core point at distance ${fmt(r.distance, 3)} (eps ${r.eps})` })),
+        warnings,
+      ];
+    }
     if (r.task === "classification") {
       const top = Math.max(...r.probabilities.map((p) => p.probability));
       return [
         el("div", { class: "result" }, el("span", { class: "big word", text: r.prediction_name }), el("span", { class: "unit", text: `predicted ${r.target_label.toLowerCase()}` })),
-        el("div", { class: "prob-list", "aria-label": "Probability of each class" }, r.probabilities.map((p) =>
+        r.probabilities.length === 0 ? null : el("div", { class: "prob-list", "aria-label": "Probability of each class" }, r.probabilities.map((p) =>
           el("div", { class: `prob-row${p.probability === top ? " top" : ""}` },
             el("span", { text: p.name }),
             el("span", { class: "bar" }, el("span", { style: `width:${(p.probability * 100).toFixed(1)}%` })),

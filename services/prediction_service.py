@@ -3,7 +3,7 @@ import math
 
 import pandas as pd
 
-from services import data_service, training_service
+from services import clustering_service, data_service, training_service
 from services.errors import ServiceError
 
 
@@ -63,6 +63,11 @@ def predict(dataset_id, algorithm_id, values):
     row, warnings = _validated_row(cfg, bundle, values, dataset_id)
     # DataFrame dengan nama kolom dan urutan yang sama seperti saat training.
     frame = pd.DataFrame([row], columns=bundle["features"])
+    if cfg["task"] == "clustering":
+        label, distance = clustering_service.assign(bundle, frame)
+        return {"status": "success", "dataset": dataset_id, "algorithm_id": algo["id"], "task": "clustering",
+                "prediction": label, "prediction_name": "Noise" if label == -1 else f"Cluster {label}",
+                "distance": distance, "eps": bundle["params"]["eps"], "warnings": warnings, "inputs": row}
     model = bundle["model"]
     info = data_service.column_info(cfg)
     target = bundle["target"]
@@ -74,7 +79,7 @@ def predict(dataset_id, algorithm_id, values):
     if cfg["task"] == "classification":
         label = model.predict(frame)[0]
         label = label.item() if hasattr(label, "item") else label
-        probabilities = model.predict_proba(frame)[0]
+        probabilities = model.predict_proba(frame)[0] if hasattr(model, "predict_proba") else []  # SVM: tanpa probabilitas
         response.update({
             "prediction": str(label),
             "prediction_name": data_service.class_display(cfg, label),
