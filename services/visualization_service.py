@@ -106,6 +106,8 @@ def render_classification_charts(charts, target_label):
     ax.grid(axis="x", visible=False)
     for container in ax.containers:
         ax.bar_label(container, color=TEXT, fontsize=8, padding=2)
+    if len(labels) > 4:
+        ax.tick_params(axis="x", rotation=30)
     images["class_distribution"] = _encode(fig)
 
     rows = charts["per_class_metrics"]
@@ -118,6 +120,8 @@ def render_classification_charts(charts, target_label):
     ax.grid(axis="x", visible=False)
     ax.legend(facecolor=BG, edgecolor=GRID, labelcolor=TEXT, fontsize=8, loc="upper center",
               bbox_to_anchor=(0.5, -0.12), ncol=3, frameon=False)
+    if len(labels) > 4:
+        ax.tick_params(axis="x", rotation=30)
     images["per_class_metrics"] = _encode(fig)
     return images
 
@@ -155,4 +159,35 @@ def render_comparison_charts(algorithms):
     ax.legend(facecolor=BG, edgecolor=GRID, labelcolor=TEXT, fontsize=8, loc="upper center",
               bbox_to_anchor=(0.5, -0.12), ncol=3, frameon=False)
     images["per_class_f1"] = _encode(fig)
+    return images
+
+
+def render_clustering_charts(data, labels, kdist, params):
+    images = {}
+    k = params["min_samples"]
+    fig, ax = _axes("K-distance plot", "Customers (sorted)", f"Distance to neighbor {k}")
+    ax.plot(kdist, color=STEEL, linewidth=1.6)
+    ax.axhline(params["eps"], color=AMBER, linestyle="--", linewidth=1.2, label=f"eps = {params['eps']:g}")
+    ax.set_ylim(0, max(3, params["eps"] * 1.2))
+    ax.legend(facecolor=BG, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+    images["k_distance"] = _encode(fig)
+
+    palette = [STEEL, AMBER, "#78c389", "#b594e0", "#e58fb1", "#5fc9c0"]
+    ids = sorted(set(int(v) for v in labels))
+    names = ["Noise" if c == -1 else f"Cluster {c}" for c in ids]
+    colors = ["#e8707a" if c == -1 else palette[c % len(palette)] for c in ids]
+    fig, ax = _axes("DBSCAN result", "log(1 + Recency)", "log(1 + Monetary)")
+    for c, name, color in zip(ids, names, colors):
+        part = data[labels == c]
+        ax.scatter(np.log1p(part["recency"]), np.log1p(part["monetary"]), s=10, alpha=0.7,
+                   color=color, marker="x" if c == -1 else "o", label=name)
+    if len(ids) <= 10:
+        ax.legend(facecolor=BG, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+    images["clusters"] = _encode(fig)
+
+    fig, ax = _axes("Customers per cluster", "", "Customers")
+    ax.bar(names, [int((labels == c).sum()) for c in ids], color=colors)
+    if len(ids) > 8:
+        ax.tick_params(axis="x", rotation=90)
+    images["cluster_sizes"] = _encode(fig)
     return images

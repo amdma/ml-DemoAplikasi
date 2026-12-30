@@ -29,6 +29,19 @@ DEFAULT_NB_BINS = 5
 MIN_NB_BINS = 2
 MAX_NB_BINS = 20
 
+# DBSCAN (clustering Online Retail).
+DEFAULT_EPS = 0.5
+DEFAULT_MIN_SAMPLES = 5
+MAX_EPS = 3.0
+MAX_MIN_SAMPLES = 100
+
+# SVM (Dry Bean).
+DEFAULT_SVM_C = 1.0
+MIN_SVM_C = 0.01
+MAX_SVM_C = 100.0
+SVM_KERNELS = ("rbf", "linear", "poly", "sigmoid")
+SVM_GAMMAS = ("scale", "auto")
+
 # Daftar algoritma yang tersedia per dataset.
 KNN = {"id": "knn", "name": "K-Nearest Neighbors"}
 LINEAR_REGRESSION = {"id": "linear_regression", "name": "Linear Regression"}
@@ -37,6 +50,10 @@ CATEGORICAL_NB = {"id": "categorical_nb", "name": "Categorical Naive Bayes"}
 
 # Setiap kolom: (nama_kolom_di_file, key_internal, label_tampilan, satuan).
 # Nama kolom di file dinormalisasi (spasi ganda -> satu spasi) sebelum dicocokkan.
+DBSCAN = {"id": "dbscan", "name": "DBSCAN"}
+
+SVM = {"id": "svm", "name": "SVM"}
+
 DATASETS = {
     "concrete": {
         "name": "Concrete Compressive Strength",
@@ -120,6 +137,56 @@ DATASETS = {
         "identifiers": ["id"],  # nomor baris, bukan fitur
         "algorithms": [KNN, GAUSSIAN_NB, CATEGORICAL_NB],
         "non_negative_inputs": True,  # ukuran bunga tidak mungkin negatif
+        "pending_message": None,
+    },
+    "retail": {
+        "name": "Online Retail",
+        "task": "clustering",
+        "description": "Customer segments from Recency, Frequency and Monetary (RFM) values.",
+        "file": "online_retail_rfm.csv",  # dibuat oleh scripts/prepare_online_retail.py
+        "reader": {},
+        "columns": [
+            ("CustomerID", "customer_id", "Customer ID", ""),
+            ("Recency", "recency", "Recency", "days"),
+            ("Frequency", "frequency", "Frequency", "invoices"),
+            ("Monetary", "monetary", "Monetary", "GBP"),
+        ],
+        "target": None,
+        "identifiers": ["customer_id"],
+        "algorithms": [DBSCAN],
+        "non_negative_inputs": True,
+        "pending_message": None,
+    },
+    "drybean": {
+        "name": "Dry Bean",
+        "task": "classification",
+        "description": "Classify dry bean varieties from shape measurements.",
+        "file": "Dry_Bean_Dataset.xlsx",
+        "reader": {},
+        "drop_duplicates": True,
+        "columns": [
+            ("Area", "area", "Area", ""),
+            ("Perimeter", "perimeter", "Perimeter", ""),
+            ("MajorAxisLength", "majoraxislength", "Major Axis Length", ""),
+            ("MinorAxisLength", "minoraxislength", "Minor Axis Length", ""),
+            ("AspectRation", "aspectration", "Aspect Ration", ""),
+            ("Eccentricity", "eccentricity", "Eccentricity", ""),
+            ("ConvexArea", "convexarea", "Convex Area", ""),
+            ("EquivDiameter", "equivdiameter", "Equiv Diameter", ""),
+            ("Extent", "extent", "Extent", ""),
+            ("Solidity", "solidity", "Solidity", ""),
+            ("roundness", "roundness", "Roundness", ""),
+            ("Compactness", "compactness", "Compactness", ""),
+            ("ShapeFactor1", "shapefactor1", "Shape Factor1", ""),
+            ("ShapeFactor2", "shapefactor2", "Shape Factor2", ""),
+            ("ShapeFactor3", "shapefactor3", "Shape Factor3", ""),
+            ("ShapeFactor4", "shapefactor4", "Shape Factor4", ""),
+            ("Class", "bean_class", "Class", ""),
+        ],
+        "target": "bean_class",
+        "identifiers": [],
+        "algorithms": [SVM],
+        "non_negative_inputs": True,
         "pending_message": None,
     },
 }

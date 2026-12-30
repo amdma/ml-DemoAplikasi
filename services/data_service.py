@@ -85,7 +85,10 @@ def load_dataframe(dataset_id):
     cfg = get_config(dataset_id)
     with _lock:
         if dataset_id not in _cache:
-            _cache[dataset_id] = _read(cfg)
+            df = _read(cfg)
+            if cfg.get("drop_duplicates"):
+                df = df.drop_duplicates().reset_index(drop=True)
+            _cache[dataset_id] = df
         return _cache[dataset_id].copy()
 
 
@@ -120,8 +123,8 @@ def dataset_summary(dataset_id):
         "description": cfg["description"],
         "file": cfg["file"],
         "target": cfg["target"],
-        "target_label": column_info(cfg)[cfg["target"]]["label"],
-        "target_unit": column_info(cfg)[cfg["target"]]["unit"],
+        "target_label": column_info(cfg).get(cfg["target"], {}).get("label"),
+        "target_unit": column_info(cfg).get(cfg["target"], {}).get("unit"),
         "trainable": bool(cfg["algorithms"]),
         "algorithms": cfg["algorithms"],
         "pending_message": cfg["pending_message"],

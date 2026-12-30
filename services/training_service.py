@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.svm import SVC
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import (accuracy_score, confusion_matrix, mean_absolute_error,
                              mean_squared_error, precision_recall_fscore_support, r2_score)
@@ -35,7 +36,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import KBinsDiscretizer, StandardScaler
 
 import config
-from services import data_service, visualization_service
+from services import clustering_service, data_service, visualization_service
 from services.errors import ServiceError
 
 _lock = threading.Lock()
@@ -91,6 +92,21 @@ def parse_knn_params(params):
     return {"n_neighbors": k, "weights": weights}
 
 
+def parse_svm_params(params):
+    params = params or {}
+    try:
+        c = float(params.get("C", config.DEFAULT_SVM_C))
+    except (TypeError, ValueError):
+        raise ServiceError("C must be a number.", 400)
+    if not config.MIN_SVM_C <= c <= config.MAX_SVM_C:
+        raise ServiceError(f"C must be between {config.MIN_SVM_C} and {config.MAX_SVM_C:g}.", 400)
+    kernel = params.get("kernel", "rbf")
+    gamma = params.get("gamma", "scale")
+    if kernel not in config.SVM_KERNELS or gamma not in config.SVM_GAMMAS:
+        raise ServiceError("Unknown kernel or gamma.", 400)
+    return {"C": c, "kernel": kernel, "gamma": gamma}
+
+
 def parse_n_bins(params):
     params = params or {}
     raw = params.get("n_bins", config.DEFAULT_NB_BINS)
@@ -110,6 +126,8 @@ def parse_n_bins(params):
 
 def _algorithm_params(algorithm_id, params, X):
     """Parameter yang dipakai algoritma ini (juga yang ditampilkan di hasil)."""
+    if algorithm_id == "svm":
+        return parse_svm_params(params)
     if algorithm_id == "knn":
         return parse_knn_params(params)
     if algorithm_id == "categorical_nb" and not _all_integer(X):
@@ -164,6 +182,8 @@ def _build_model(algorithm_id, algo_params, X_all):
     if algorithm_id == "knn":
         return Pipeline([("scale", StandardScaler()),
                          ("knn", KNeighborsClassifier(**algo_params))])
+    if algorithm_id == "svm":
+        return Pipeline([("scale", StandardScaler()), ("svm", SVC(**algo_params))])
     if algorithm_id == "gaussian_nb":
         return GaussianNB()
     if algorithm_id == "categorical_nb":
@@ -182,6 +202,8 @@ def _build_model(algorithm_id, algo_params, X_all):
 def train(dataset_id, algorithm_id, train_size, random_state, params=None):
     cfg = data_service.get_config(dataset_id)
     algo = data_service.resolve_algorithm(cfg, algorithm_id)
+    if cfg["task"] == "clustering":  # tanpa split dan random state
+        return _train_clustering(cfg, dataset_id, algo, params)
     train_size, random_state = parse_params(train_size, random_state)
 
     df = data_service.load_dataframe(dataset_id)
@@ -256,6 +278,21 @@ def train(dataset_id, algorithm_id, train_size, random_state, params=None):
     except OSError as exc:
         raise ServiceError(f"The model was trained but could not be saved to models/: {exc}", 500)
 
+    with _lock:
+        _sessions[(dataset_id, algo["id"])] = {"bundle": bundle, "result": result}
+    return result
+
+
+def _train_clustering(cfg, dataset_id, algo, params):
+    bundle, result = clustering_service.train(
+        data_service.load_dataframe(dataset_id), data_service.feature_keys(cfg),
+        data_service.column_info(cfg), params)
+    result.update({"dataset": dataset_id, "task": "clustering", "algorithm_id": algo["id"], "algorithm": algo["name"]})
+    try:
+        config.MODEL_DIR.mkdir(exist_ok=True)
+        joblib.dump(bundle, config.MODEL_DIR / f"{dataset_id}_{algo['id']}.joblib")
+    except OSError as exc:
+        raise ServiceError(f"The model was trained but could not be saved to models/: {exc}", 500)
     with _lock:
         _sessions[(dataset_id, algo["id"])] = {"bundle": bundle, "result": result}
     return result
